@@ -76,11 +76,14 @@ class MockDiarization: DiarizationProvider {
     var shouldThrow = false
     var resultToReturn: DiarizationResult?
 
-    func run(audioPath _: URL, numSpeakers _: Int?, meetingTitle _: String) -> DiarizationResult {
+    func run(audioPath _: URL, numSpeakers _: Int?, meetingTitle _: String) async throws -> DiarizationResult {
         runCount += 1
         if shouldThrow {
-            // Return empty result to simulate failure path
-            return DiarizationResult(segments: [], speakingTimes: [:], autoNames: [:], embeddings: nil)
+            throw NSError(
+                domain: "MockDiarization",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Mock diarization error for testing"],
+            )
         }
         if let result = resultToReturn {
             return result
