@@ -25,6 +25,14 @@ class FluidDiarizer: DiarizationProvider {
         id.replacingOccurrences(of: "Speaker ", with: "SPEAKER_")
     }
 
+    /// Clamps requested speaker count to a valid range.
+    /// Returns nil for auto-detect mode (requested is nil, <= 0, or segmentCount is 0).
+    static func clampSpeakerCount(requested: Int?, segmentCount: Int) -> Int? {
+        guard let requested, requested > 0 else { return nil }
+        guard segmentCount > 0 else { return nil }
+        return min(requested, segmentCount)
+    }
+
     func run(
         audioPath: URL,
         numSpeakers: Int?,
@@ -47,9 +55,13 @@ class FluidDiarizer: DiarizationProvider {
     ) async throws -> MeetingTranscriber.DiarizationResult {
         // Recreate manager if numSpeakers changed
         if offlineManager == nil || numSpeakers != currentNumSpeakers {
+            // Explicitly deallocate previous manager to prevent resource conflicts
+            offlineManager = nil
+
             var config = OfflineDiarizerConfig()
             if let n = numSpeakers, n > 0 {
-                config = config.withSpeakers(exactly: n)
+                // Use flexible speaker range instead of exact count to prevent KMeans crash
+                config = config.withSpeakers(min: 1, max: n)
             }
             let newManager = OfflineDiarizerManager(config: config)
             try await newManager.prepareModels()
@@ -59,18 +71,46 @@ class FluidDiarizer: DiarizationProvider {
         }
 
         logger.info("Starting offline diarization: \(audioPath.lastPathComponent)")
-        // swiftlint:disable:next force_unwrapping
-        let fluidResult = try await offlineManager!.process(audioPath)
 
-        let segments = fluidResult.segments.map { seg in
-            MeetingTranscriber.DiarizationResult.Segment(
-                start: TimeInterval(seg.startTimeSeconds),
-                end: TimeInterval(seg.endTimeSeconds),
-                speaker: Self.normalizeSpeakerId(seg.speakerId),
+        do {
+            // swiftlint:disable:next force_unwrapping
+            let fluidResult = try await offlineManager!.process(audioPath)
+            let segments = fluidResult.segments.map { seg in
+                MeetingTranscriber.DiarizationResult.Segment(
+                    start: TimeInterval(seg.startTimeSeconds),
+                    end: TimeInterval(seg.endTimeSeconds),
+                    speaker: Self.normalizeSpeakerId(seg.speakerId),
+                )
+            }
+            return buildResult(segments: segments, speakerDatabase: fluidResult.speakerDatabase)
+        } catch {
+            // If numSpeakers was specified, retry with auto-detect as fallback
+            guard numSpeakers != nil, numSpeakers! > 0 else { // swiftlint:disable:this force_unwrapping
+                throw error
+            }
+
+            logger.warning(
+                "Diarization failed with numSpeakers=\(numSpeakers!), retrying with auto-detect: \(error.localizedDescription)" // swiftlint:disable:this force_unwrapping
             )
-        }
 
-        return buildResult(segments: segments, speakerDatabase: fluidResult.speakerDatabase)
+            // Deallocate and rebuild with auto-detect (no speaker count constraint)
+            offlineManager = nil
+            let newManager = OfflineDiarizerManager(config: OfflineDiarizerConfig())
+            try await newManager.prepareModels()
+            offlineManager = newManager
+            currentNumSpeakers = nil
+
+            // swiftlint:disable:next force_unwrapping
+            let retryResult = try await offlineManager!.process(audioPath)
+            let segments = retryResult.segments.map { seg in
+                MeetingTranscriber.DiarizationResult.Segment(
+                    start: TimeInterval(seg.startTimeSeconds),
+                    end: TimeInterval(seg.endTimeSeconds),
+                    speaker: Self.normalizeSpeakerId(seg.speakerId),
+                )
+            }
+            return buildResult(segments: segments, speakerDatabase: retryResult.speakerDatabase)
+        }
     }
 
     // MARK: - Sortformer Mode (SortformerDiarizer)
