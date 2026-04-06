@@ -11,17 +11,13 @@ extension Notification.Name {
 struct MeetingTranscriberApp: App {
     @State private var appState = AppState(notifier: NotificationManager.shared)
     @State private var iconAnimationFrame = 0
-    @Environment(\.openWindow)
-    private var openWindow
     private let iconTimer = Timer.publish(every: 0.4, on: .main, in: .common).autoconnect()
 
     init() {
         AppPaths.migrateIfNeeded()
         NotificationManager.shared.setUp()
         DualSourceRecorder.cleanupTempFiles()
-        // Auto-watch: schedule on main run loop after app finishes launching
-        if CommandLine.arguments.contains("--auto-watch")
-            || UserDefaults.standard.bool(forKey: "autoWatch") {
+        if Self.shouldAutoWatch() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
                 NotificationCenter.default.post(name: .autoWatchStart, object: nil)
             }
@@ -36,35 +32,29 @@ struct MeetingTranscriberApp: App {
                 pipelineQueue: appState.pipelineQueue,
                 updateChecker: appState.updateChecker,
                 onStartStop: appState.toggleWatching,
-                onRecordApp: { bringWindowToFront(id: "record-app") },
+                onRecordApp: activateMainWindow,
                 onStopManualRecording: appState.watchLoop?.isManualRecording == true ? {
                     appState.stopManualRecording()
                 } : nil,
                 onOpenLastProtocol: openLastProtocol,
                 onOpenProtocol: { url in NSWorkspace.shared.open(url) },
                 onOpenProtocolsFolder: openProtocolsFolder,
-                onOpenSettings: {
-                    bringWindowToFront(id: "settings")
-                },
-                onNameSpeakers: {
-                    bringWindowToFront(id: "speaker-naming")
-                },
+                onOpenSettings: activateMainWindow,
+                onNameSpeakers: activateMainWindow,
                 onProcessFiles: processAudioFiles,
                 onDismissJob: { id in appState.pipelineQueue.removeJob(id: id) },
-                onQuit: quit,
+                onQuit: quit
             )
-        } label: { // swiftlint:disable:this closure_body_length
+        } label: {
             Label {
                 Text(appState.currentStateLabel)
             } icon: {
                 Image(nsImage: MenuBarIcon.image(
                     badge: appState.currentBadge,
-                    animationFrame: iconAnimationFrame,
+                    animationFrame: iconAnimationFrame
                 ))
             }
             .onReceive(iconTimer) { _ in
-                // Always tick so currentBadge is re-read every 0.4s.
-                // Non-animated badges ignore animationFrame (cached frame 0).
                 iconAnimationFrame = (iconAnimationFrame + 1) % MenuBarIcon.frameCount
             }
             .onReceive(NotificationCenter.default.publisher(for: .autoWatchStart)) { _ in
@@ -73,7 +63,7 @@ struct MeetingTranscriberApp: App {
                 }
             }
             .onReceive(NotificationCenter.default.publisher(for: .showSpeakerNaming)) { _ in
-                bringWindowToFront(id: "speaker-naming")
+                activateMainWindow()
             }
             .task {
                 switch appState.settings.transcriptionEngine {
@@ -97,48 +87,19 @@ struct MeetingTranscriberApp: App {
             }
         }
 
-        Window("Name Speakers", id: "speaker-naming") {
-            if let data = appState.pipelineQueue.pendingSpeakerNaming {
-                SpeakerNamingView(data: data) { result in
-                    appState.pipelineQueue.completeSpeakerNaming(result: result)
-                    closeWindow(id: "speaker-naming")
-                }
-            } else {
-                Text("No speaker data available.")
-                    .padding()
-            }
+        // Main window with sidebar navigation
+        WindowGroup {
+            ContentView(appState: appState)
         }
-        .windowResizability(.contentSize)
-
-        Window("Settings", id: "settings") {
-            SettingsView(
-                settings: appState.settings,
-                whisperKitEngine: appState.whisperKit,
-                parakeetEngine: appState.parakeetEngine,
-                qwen3Engine: {
-                    if #available(macOS 15, *) {
-                        return appState.qwen3Engine
-                    }
-                    return nil
-                }(),
-                updateChecker: appState.updateChecker,
-            )
-        }
-        .windowResizability(.contentSize)
-
-        Window("Record App", id: "record-app") {
-            AppPickerView(
-                onStartRecording: { pid, appName, title in
-                    appState.startManualRecording(pid: pid, appName: appName, title: title)
-                    closeWindow(id: "record-app")
-                },
-                onCancel: { closeWindow(id: "record-app") },
-            )
-        }
-        .windowResizability(.contentSize)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 900, height: 600)
     }
 
     // MARK: - UI Actions
+
+    private func activateMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     private func processAudioFiles() {
         let panel = NSOpenPanel()
@@ -165,23 +126,6 @@ struct MeetingTranscriberApp: App {
         }
     }
 
-    private func bringWindowToFront(id: String) {
-        openWindow(id: id)
-        NSApp.activate(ignoringOtherApps: true)
-        // Ensure the window is brought to front even if already open
-        DispatchQueue.main.async {
-            for window in NSApp.windows where window.identifier?.rawValue == id {
-                window.makeKeyAndOrderFront(nil)
-            }
-        }
-    }
-
-    private func closeWindow(id: String) {
-        for window in NSApp.windows where window.identifier?.rawValue == id {
-            window.close()
-        }
-    }
-
     private func openProtocolsFolder() {
         let protocols = appState.settings.effectiveOutputDir
         let accessing = protocols.startAccessingSecurityScopedResource()
@@ -200,7 +144,7 @@ struct MeetingTranscriberApp: App {
     /// Whether auto-watch should be enabled based on CLI flags or user settings.
     static func shouldAutoWatch(
         commandLineArgs: [String] = CommandLine.arguments,
-        autoWatchSetting: Bool = UserDefaults.standard.bool(forKey: "autoWatch"),
+        autoWatchSetting: Bool = UserDefaults.standard.bool(forKey: "autoWatch")
     ) -> Bool {
         commandLineArgs.contains("--auto-watch") || autoWatchSetting
     }
