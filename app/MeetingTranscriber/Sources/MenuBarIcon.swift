@@ -78,6 +78,14 @@ enum MenuBarIcon {
         return frames[animationFrame % frames.count]
     }
 
+    // MARK: - Recording Badge
+
+    /// Computes the opacity of the recording badge dot for a given animation frame.
+    /// Full sine cycle across frameCount: oscillates between ~0.07 and ~1.0.
+    static func recordingBadgeOpacity(frame: Int) -> Double {
+        0.5 + 0.5 * sin(Double(frame) * 2 * .pi / Double(frameCount))
+    }
+
     // MARK: - Rendering
 
     private static func renderImage(badge: BadgeKind, frame: Int) -> NSImage {
@@ -99,6 +107,10 @@ enum MenuBarIcon {
                 drawRecordingAnimation(in: rect, frame: 0)
                 drawUpdateArrow(in: rect)
 
+            case .recording:
+                drawRecordingAnimation(in: rect, frame: frame)
+                drawRecordingBadge(in: rect, frame: frame)
+
             default:
                 drawRecordingAnimation(in: rect, frame: frame)
             }
@@ -107,6 +119,18 @@ enum MenuBarIcon {
         }
         image.isTemplate = true
         return image
+    }
+
+    private static func drawRecordingBadge(in rect: NSRect, frame: Int) {
+        let badgeSize: CGFloat = 4
+        let badgeX = rect.maxX - badgeSize - 1
+        let badgeY = rect.maxY - badgeSize - 1
+        let opacity = recordingBadgeOpacity(frame: frame)
+
+        NSColor.black.withAlphaComponent(CGFloat(opacity)).setFill()
+        NSBezierPath(
+            ovalIn: CGRect(x: badgeX, y: badgeY, width: badgeSize, height: badgeSize)
+        ).fill()
     }
 
     // MARK: - Recording Animation (bouncing waveform)
