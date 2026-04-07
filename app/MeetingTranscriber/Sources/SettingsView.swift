@@ -86,7 +86,32 @@ struct SettingsView: View {
     ]
 
     var body: some View {
-        // swiftlint:disable:next closure_body_length
+        TabView {
+            generalTab
+                .tabItem { Label("General", systemImage: "gear") }
+
+            transcriptionTab
+                .tabItem { Label("Transcription", systemImage: "waveform") }
+
+            protocolTab
+                .tabItem { Label("Protocol", systemImage: "doc.text") }
+
+            systemTab
+                .tabItem { Label("System", systemImage: "wrench.and.screwdriver") }
+        }
+        .padding(DesignSystem.Spacing.lg)
+        .frame(minWidth: 540, minHeight: 420)
+        .onAppear {
+            #if !APPSTORE
+                claudeBinaries = ClaudeCLIProtocolGenerator.availableClaudeBinaries()
+            #endif
+            refreshPermissions()
+        }
+    }
+
+    // MARK: - General Tab
+
+    private var generalTab: some View {
         Form {
             Section("Apps to Watch") {
                 Toggle("Microsoft Teams", isOn: $settings.watchTeams)
@@ -143,9 +168,17 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    // MARK: - Transcription Tab
+
+    private var transcriptionTab: some View {
+        // swiftlint:disable:next closure_body_length
+        Form {
             // swiftlint:disable:next closure_body_length
-            Section("Transcription") {
+            Section("Engine") {
                 Picker("Engine", selection: $settings.transcriptionEngine) {
                     ForEach(TranscriptionEngineSetting.availableCases, id: \.self) { engine in
                         Text(engine.label).tag(engine)
@@ -193,7 +226,9 @@ struct SettingsView: View {
 
                 // Model status for active engine
                 engineStatusView
+            }
 
+            Section("Speaker Diarization") {
                 Toggle("Speaker Diarization", isOn: $settings.diarize)
 
                 if settings.diarize {
@@ -214,7 +249,9 @@ struct SettingsView: View {
                             .labelsHidden()
                     }
                 }
+            }
 
+            Section("Voice Activity Detection") {
                 Toggle("Voice Activity Detection (VAD)", isOn: $settings.vadEnabled)
                     .help("Remove silence before transcription for better results")
 
@@ -228,9 +265,17 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    // MARK: - Protocol Tab
+
+    private var protocolTab: some View {
+        // swiftlint:disable:next closure_body_length
+        Form {
             // swiftlint:disable:next closure_body_length
-            Section("Protocol Generation") {
+            Section("LLM Provider") {
                 Picker("LLM Provider", selection: $settings.protocolProvider) {
                     ForEach(ProtocolProvider.allCases, id: \.self) { provider in
                         Text(provider.label).tag(provider)
@@ -322,6 +367,9 @@ struct SettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            Section("Output") {
                 Picker("Protocol Language", selection: $settings.protocolLanguage) {
                     ForEach(AppSettings.protocolLanguages, id: \.self) { lang in
                         Text(lang).tag(lang)
@@ -349,8 +397,10 @@ struct SettingsView: View {
 
                     Spacer()
                 }
+            }
 
-                // swiftlint:disable:next closure_body_length
+            // swiftlint:disable:next closure_body_length
+            Section("Prompt") {
                 HStack {
                     Button("Edit Prompt") {
                         openCustomPrompt()
@@ -390,7 +440,15 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+        .formStyle(.grouped)
+    }
 
+    // MARK: - System Tab
+
+    private var systemTab: some View {
+        // swiftlint:disable:next closure_body_length
+        Form {
             Section("Permissions") {
                 PermissionRow(
                     label: "Screen Recording",
@@ -506,13 +564,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
-        .onAppear {
-            #if !APPSTORE
-                claudeBinaries = ClaudeCLIProtocolGenerator.availableClaudeBinaries()
-            #endif
-            refreshPermissions()
-        }
     }
 
     /// Active engine for status display.
