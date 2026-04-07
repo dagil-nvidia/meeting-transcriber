@@ -23,7 +23,7 @@ struct MenuBarView: View {
 
     var body: some View {
         // Status header
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: DesignSystem.Spacing.xxs) {
             Label(state.label, systemImage: state.icon)
                 .font(.headline)
 
@@ -33,12 +33,14 @@ struct MenuBarView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, DesignSystem.Spacing.xs)
+        .animation(DesignSystem.Animation.smooth, value: state)
 
         // Meeting info
         if let meeting = status?.meeting {
             Divider()
-            VStack(alignment: .leading, spacing: 2) {
+                .padding(.horizontal, DesignSystem.Spacing.md)
+            VStack(alignment: .leading, spacing: DesignSystem.Spacing.xxs) {
                 Text(meeting.title)
                     .font(.subheadline)
                     .fontWeight(.medium)
@@ -46,16 +48,17 @@ struct MenuBarView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, DesignSystem.Spacing.xs)
         }
 
         // Error info
         if let error = status?.error, state == .error {
             Divider()
+                .padding(.horizontal, DesignSystem.Spacing.md)
             Text(error)
                 .font(.caption)
                 .foregroundStyle(.red)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, DesignSystem.Spacing.xs)
         }
 
         Divider()
@@ -107,16 +110,22 @@ struct MenuBarView: View {
         // Processing queue
         if !pipelineQueue.jobs.isEmpty {
             Divider()
-            Label("Processing", systemImage: "gearshape.2.fill")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .padding(.horizontal, DesignSystem.Spacing.md)
+            VStack(alignment: .leading, spacing: DesignSystem.Spacing.xs) {
+                Label("Processing", systemImage: "gearshape.2.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
-            ForEach(pipelineQueue.jobs) { job in
-                jobRow(job)
+                ForEach(pipelineQueue.jobs) { job in
+                    jobRow(job)
+                }
             }
+            .padding(DesignSystem.Spacing.sm)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: DesignSystem.CornerRadius.md))
         }
 
         Divider()
+            .padding(.horizontal, DesignSystem.Spacing.md)
 
         // Open last protocol
         if let protocolPath = status?.protocolPath {
@@ -193,7 +202,7 @@ struct MenuBarView: View {
                     .font(.caption2)
             }
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, DesignSystem.Spacing.xs)
     }
 
     private func jobStateLabel(_ job: PipelineJob) -> some View {
