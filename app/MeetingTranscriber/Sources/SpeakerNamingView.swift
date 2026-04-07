@@ -93,62 +93,48 @@ struct SpeakerNamingView: View {
     }
 
     var body: some View {
-        // swiftlint:disable:next closure_body_length
-        VStack(spacing: 16) {
-            Text("Name Speakers — \"\(data.meetingTitle)\"")
-                .font(.headline)
-                .padding(.top, 8)
+        NavigationStack {
+            // swiftlint:disable:next closure_body_length
+            VStack(spacing: DesignSystem.Spacing.lg) {
+                headerSection
 
-            ScrollView {
-                VStack(spacing: 16) {
-                    ForEach(Array(speakers.enumerated()), id: \.element.label) { index, speaker in
-                        speakerRow(index: index, speaker: speaker)
+                ScrollView {
+                    VStack(spacing: DesignSystem.Spacing.lg) {
+                        ForEach(Array(speakers.enumerated()), id: \.element.label) { index, speaker in
+                            speakerRow(index: index, speaker: speaker)
+                        }
                     }
                 }
+                .frame(height: min(CGFloat(speakers.count) * 120, 500))
+
+                rerunSection
             }
-            .frame(height: min(CGFloat(speakers.count) * 120, 500))
-
-            Divider()
-
-            HStack(spacing: 8) {
-                Text("Wrong count?")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Stepper("\(rerunCount) speakers", value: $rerunCount, in: 1 ... 10)
-                    .font(.caption)
-                    .accessibilityIdentifier("rerun-stepper")
-                Button("Re-run") {
-                    guard !completed else { return }
-                    completed = true
-                    player?.stop()
-                    onComplete(.rerun(rerunCount))
+            .padding(DesignSystem.Spacing.lg)
+            .frame(minWidth: 450, maxHeight: 700)
+            .navigationTitle("Identify Speakers")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Skip") {
+                        guard !completed else { return }
+                        completed = true
+                        onComplete(.skipped)
+                    }
+                    .keyboardShortcut(.escape)
+                    .accessibilityIdentifier("skip-button")
                 }
-                .font(.caption)
-                .accessibilityIdentifier("rerun-button")
+
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Confirm") {
+                        guard !completed else { return }
+                        completed = true
+                        confirm()
+                    }
+                    .keyboardShortcut(.return)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("confirm-button")
+                }
             }
-
-            HStack(spacing: 12) {
-                Button("Skip") {
-                    guard !completed else { return }
-                    completed = true
-                    onComplete(.skipped)
-                }
-                .keyboardShortcut(.escape)
-                .accessibilityIdentifier("skip-button")
-
-                Button("Confirm") {
-                    guard !completed else { return }
-                    completed = true
-                    confirm()
-                }
-                .keyboardShortcut(.return)
-                .buttonStyle(.borderedProminent)
-                .accessibilityIdentifier("confirm-button")
-            }
-            .padding(.bottom, 8)
         }
-        .padding()
-        .frame(minWidth: 400, maxHeight: 700)
         .id(data.meetingTitle)
         .onAppear {
             names = Self.computeInitialNames(speakers: speakers)
@@ -161,6 +147,47 @@ struct SpeakerNamingView: View {
             }
         }
     }
+
+    // MARK: - Header Section
+
+    private var headerSection: some View {
+        VStack(spacing: DesignSystem.Spacing.sm) {
+            Image(systemName: "person.2.wave.2")
+                .font(.system(size: 36))
+                .foregroundStyle(.tint)
+
+            Text("Name Speakers — \"\(data.meetingTitle)\"")
+                .font(.headline)
+
+            Text("Match each detected speaker to a name.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    // MARK: - Re-run Section
+
+    private var rerunSection: some View {
+        HStack(spacing: DesignSystem.Spacing.sm) {
+            Text("Wrong count?")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Stepper("\(rerunCount) speakers", value: $rerunCount, in: 1 ... 10)
+                .font(.caption)
+                .accessibilityIdentifier("rerun-stepper")
+            Button("Re-run") {
+                guard !completed else { return }
+                completed = true
+                player?.stop()
+                onComplete(.rerun(rerunCount))
+            }
+            .font(.caption)
+            .accessibilityIdentifier("rerun-button")
+        }
+    }
+
+    // MARK: - Speaker Row
 
     private func speakerRow(
         index: Int,

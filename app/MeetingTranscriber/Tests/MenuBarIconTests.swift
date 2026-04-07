@@ -348,4 +348,41 @@ final class MenuBarIconTests: XCTestCase {
         )
         XCTAssertEqual(result, .inactive)
     }
+
+    // MARK: - Recording Pulse Badge
+
+    func testRecordingPulseOpacityInValidRange() {
+        for frame in 0 ..< MenuBarIcon.frameCount {
+            let opacity = MenuBarIcon.recordingBadgeOpacity(frame: frame)
+            XCTAssertGreaterThanOrEqual(opacity, 0.0, "Frame \(frame) opacity below 0")
+            XCTAssertLessThanOrEqual(opacity, 1.0, "Frame \(frame) opacity above 1")
+        }
+    }
+
+    func testRecordingPulseOpacityVaries() {
+        // Opacity should not be constant — it must vary across frames
+        let opacities = (0 ..< MenuBarIcon.frameCount).map {
+            MenuBarIcon.recordingBadgeOpacity(frame: $0)
+        }
+        let unique = Set(opacities.map { Int($0 * 1000) })
+        XCTAssertGreaterThan(unique.count, 1, "Pulse opacity should vary across frames")
+    }
+
+    func testRecordingPulseOpacityPeaks() {
+        // Should reach near-full opacity at some frame
+        var maxOpacity = 0.0
+        for frame in 0 ..< MenuBarIcon.frameCount {
+            maxOpacity = max(maxOpacity, MenuBarIcon.recordingBadgeOpacity(frame: frame))
+        }
+        XCTAssertGreaterThan(maxOpacity, 0.9, "Pulse should reach near-full opacity")
+    }
+
+    func testRecordingPulseOpacityDips() {
+        // Should dip below 0.5 at some frame
+        var minOpacity = 1.0
+        for frame in 0 ..< MenuBarIcon.frameCount {
+            minOpacity = min(minOpacity, MenuBarIcon.recordingBadgeOpacity(frame: frame))
+        }
+        XCTAssertLessThan(minOpacity, 0.5, "Pulse should dip below 0.5 opacity")
+    }
 }
