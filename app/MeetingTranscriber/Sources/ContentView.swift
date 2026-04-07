@@ -12,6 +12,7 @@ struct ContentView: View {
         } detail: {
             detailView
                 .frame(minWidth: DesignSystem.Layout.minDetailWidth)
+                .animation(DesignSystem.Animation.standard, value: selectedItem)
         }
     }
 
@@ -22,25 +23,38 @@ struct ContentView: View {
             placeholderView("Live Recording", icon: "waveform",
                             description: "Monitor and control live transcription")
         case .history:
-            placeholderView("Recording History", icon: "clock",
-                            description: "Browse past transcriptions")
+            MeetingHistoryView(outputDir: appState.settings.effectiveOutputDir)
+                .transition(.opacity)
         case .analytics:
-            placeholderView("Analytics", icon: "chart.bar",
-                            description: "View transcription insights and statistics")
+            AnalyticsDashboardView(analytics: nil)
+                .transition(.opacity)
         case .calendar:
-            placeholderView("Calendar", icon: "calendar",
-                            description: "Schedule and manage recording sessions")
+            CalendarView(bridge: CalendarBridge(bridgeFilePath: AppPaths.dataDir))
+                .transition(.opacity)
         case .settings:
-            placeholderView("Settings", icon: "gear",
-                            description: "Configure app preferences")
+            settingsDetailView
+                .transition(.opacity)
         case nil:
             placeholderView("Welcome", icon: "sidebar.left",
                             description: "Select an item from the sidebar")
         }
     }
 
+    private var settingsDetailView: some View {
+        let qwen3: (any TranscribingEngine)? = {
+            if #available(macOS 15, *) { return appState.qwen3Engine as any TranscribingEngine }
+            return nil
+        }()
+        return SettingsView(
+            settings: appState.settings,
+            whisperKitEngine: appState.whisperKit,
+            parakeetEngine: appState.parakeetEngine,
+            qwen3Engine: qwen3,
+            updateChecker: appState.updateChecker
+        )
+    }
+
     /// Placeholder view for sections not yet implemented.
-    /// These will be replaced by Agent C's implementations.
     private func placeholderView(_ title: String, icon: String, description: String) -> some View {
         VStack(spacing: DesignSystem.Spacing.lg) {
             Image(systemName: icon)
@@ -54,11 +68,6 @@ struct ContentView: View {
             Text(description)
                 .font(.body)
                 .foregroundStyle(.secondary)
-
-            Text("Placeholder — implemented by Agent C")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .padding(.top, DesignSystem.Spacing.md)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
