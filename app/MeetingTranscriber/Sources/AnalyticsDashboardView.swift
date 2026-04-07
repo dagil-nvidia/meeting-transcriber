@@ -39,9 +39,9 @@ struct SpeakerStats: Identifiable, Equatable {
     }
 }
 
-// MARK: - Analytics Result
+// MARK: - Analytics View Model
 
-struct MeetingAnalyticsResult: Equatable {
+struct AnalyticsViewModel: Equatable {
     let totalDuration: TimeInterval
     let speakers: [SpeakerStats]
 
@@ -53,7 +53,24 @@ struct MeetingAnalyticsResult: Equatable {
         DurationFormatter.format(seconds: totalDuration)
     }
 
-    static func == (lhs: MeetingAnalyticsResult, rhs: MeetingAnalyticsResult) -> Bool {
+    init(from result: MeetingAnalyticsResult) {
+        self.totalDuration = result.totalDuration
+        self.speakers = result.speakers.map { speaker in
+            SpeakerStats(
+                name: speaker.name,
+                speakingTime: speaker.speakingTime,
+                turnCount: speaker.turnCount,
+                totalDuration: result.totalDuration
+            )
+        }
+    }
+
+    init(totalDuration: TimeInterval, speakers: [SpeakerStats]) {
+        self.totalDuration = totalDuration
+        self.speakers = speakers
+    }
+
+    static func == (lhs: AnalyticsViewModel, rhs: AnalyticsViewModel) -> Bool {
         lhs.totalDuration == rhs.totalDuration && lhs.speakers == rhs.speakers
     }
 }
@@ -61,7 +78,7 @@ struct MeetingAnalyticsResult: Equatable {
 // MARK: - Analytics Dashboard View
 
 struct AnalyticsDashboardView: View {
-    let analytics: MeetingAnalyticsResult?
+    let analytics: AnalyticsViewModel?
 
     var body: some View {
         Group {
@@ -82,7 +99,7 @@ struct AnalyticsDashboardView: View {
 
     // MARK: - KPI Cards
 
-    private func kpiCardsSection(_ analytics: MeetingAnalyticsResult) -> some View {
+    private func kpiCardsSection(_ analytics: AnalyticsViewModel) -> some View {
         HStack(spacing: DesignSystem.Spacing.md) {
             KPICard(
                 title: "Duration",
@@ -108,7 +125,7 @@ struct AnalyticsDashboardView: View {
 
     // MARK: - Speaking Time Chart
 
-    private func speakingTimeChart(_ analytics: MeetingAnalyticsResult) -> some View {
+    private func speakingTimeChart(_ analytics: AnalyticsViewModel) -> some View {
         VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
             Text("Speaking Time")
                 .font(.headline)
@@ -144,7 +161,7 @@ struct AnalyticsDashboardView: View {
 
     // MARK: - Speaker Details
 
-    private func speakerDetailsSection(_ analytics: MeetingAnalyticsResult) -> some View {
+    private func speakerDetailsSection(_ analytics: AnalyticsViewModel) -> some View {
         VStack(alignment: .leading, spacing: DesignSystem.Spacing.sm) {
             Text("Speaker Details")
                 .font(.headline)

@@ -65,7 +65,7 @@ final class AnalyticsDashboardTests: XCTestCase {
     }
 }
 
-final class MeetingAnalyticsResultTests: XCTestCase {
+final class AnalyticsViewModelTests: XCTestCase {
 
     func testInitializationWithValidData() {
         let speakers = [
@@ -73,7 +73,7 @@ final class MeetingAnalyticsResultTests: XCTestCase {
             SpeakerStats(name: "Bob", speakingTime: 200, turnCount: 8, totalDuration: 600),
         ]
 
-        let result = MeetingAnalyticsResult(
+        let result = AnalyticsViewModel(
             totalDuration: 600,
             speakers: speakers
         )
@@ -89,7 +89,7 @@ final class MeetingAnalyticsResultTests: XCTestCase {
             SpeakerStats(name: "Mid", speakingTime: 200, turnCount: 10, totalDuration: 500),
         ]
 
-        let result = MeetingAnalyticsResult(totalDuration: 500, speakers: speakers)
+        let result = AnalyticsViewModel(totalDuration: 500, speakers: speakers)
         let sorted = result.speakersSortedByTime
 
         XCTAssertEqual(sorted[0].name, "Most")
@@ -98,12 +98,12 @@ final class MeetingAnalyticsResultTests: XCTestCase {
     }
 
     func testFormattedTotalDuration() {
-        let result = MeetingAnalyticsResult(totalDuration: 3665, speakers: [])
+        let result = AnalyticsViewModel(totalDuration: 3665, speakers: [])
         XCTAssertEqual(result.formattedTotalDuration, "61:05")
     }
 
     func testEmptySpeakers() {
-        let result = MeetingAnalyticsResult(totalDuration: 300, speakers: [])
+        let result = AnalyticsViewModel(totalDuration: 300, speakers: [])
         XCTAssertTrue(result.speakersSortedByTime.isEmpty)
     }
 }

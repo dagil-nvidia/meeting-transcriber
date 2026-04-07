@@ -32,7 +32,7 @@ struct MeetingHistoryItem: Identifiable, Equatable {
 
 // MARK: - Metadata
 
-struct MeetingMetadata {
+struct HistoryItemMetadata {
     let title: String
     let date: Date?
     let attendees: [String]
@@ -99,7 +99,7 @@ enum MeetingHistoryLoader {
 
     /// Parse YAML frontmatter from a protocol file.
     /// Returns nil if no valid frontmatter is found.
-    static func parseMetadata(from content: String) -> MeetingMetadata? {
+    static func parseMetadata(from content: String) -> HistoryItemMetadata? {
         guard content.hasPrefix("---") else { return nil }
 
         let lines = content.components(separatedBy: .newlines)
@@ -160,7 +160,7 @@ enum MeetingHistoryLoader {
 
         guard let extractedTitle = title else { return nil }
 
-        return MeetingMetadata(
+        return HistoryItemMetadata(
             title: extractedTitle,
             date: date,
             attendees: attendees,

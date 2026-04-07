@@ -29,7 +29,7 @@ struct ContentView: View {
             AnalyticsDashboardView(analytics: nil)
                 .transition(.opacity)
         case .calendar:
-            CalendarView(bridge: CalendarBridge(bridgeFilePath: AppPaths.dataDir))
+            CalendarView(bridge: CalendarBridge(filePath: AppPaths.dataDir.appendingPathComponent("upcoming.json")))
                 .transition(.opacity)
         case .settings:
             settingsDetailView

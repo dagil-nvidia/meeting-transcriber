@@ -1,27 +1,6 @@
 import SwiftUI
 
-// MARK: - Calendar Types (stubs until CalendarBridge is implemented)
-
-/// A calendar event from the system calendar bridge.
-struct CalendarEvent: Identifiable {
-    let id: String
-    let title: String
-    let start: Date
-    let end: Date
-    let attendees: [String]
-    let meetingURL: URL?
-}
-
-/// Loads upcoming calendar events from a bridge file.
-/// Stub implementation — returns empty array until calendar integration is built.
-struct CalendarBridge {
-    let bridgeFilePath: URL
-
-    func loadUpcomingEvents() throws -> [CalendarEvent] {
-        // Stub: no bridge file yet
-        []
-    }
-}
+extension CalendarEvent: Identifiable {}
 
 // MARK: - Calendar View
 
@@ -158,7 +137,7 @@ struct CalendarEventRow: View {
                 .lineLimit(1)
             }
 
-            if event.meetingURL != nil {
+            if event.teamsLink != nil {
                 Label("Meeting link available", systemImage: "video")
                     .font(.caption)
                     .foregroundStyle(.tint)
@@ -167,7 +146,7 @@ struct CalendarEventRow: View {
         .padding(.vertical, DesignSystem.Spacing.xs)
         .contentShape(Rectangle())
         .contextMenu {
-            if let url = event.meetingURL {
+            if let link = event.teamsLink, let url = URL(string: link) {
                 Button {
                     NSWorkspace.shared.open(url)
                 } label: {
